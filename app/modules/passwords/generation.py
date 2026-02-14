@@ -142,7 +142,7 @@ class RandomPasswordGenerator:
             alphabet += string.digits
         
         if include_special:
-            alphabet += "!@#$£%^&*"
+            alphabet += "!@#$£%^&*()_+-=[]{}|;:,.<>?"
         
         if not alphabet:
             raise ValueError("At least one character type required")
