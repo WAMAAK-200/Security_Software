@@ -17,7 +17,7 @@ class DicewareGenerator:
         self.rng = secrets.SystemRandom()
 
         def _load_wordlist(self) -> List[str]:
-            # EFF large wordlist: 7776 words, 12.9 bits entropy per word
+            # EFF large wordlist: 7776 lines of words, 12.9 bits entropy per word
             if not self.wordlist_path.exists():
                 # Download or use a built-in one
                 raise FileNotFoundError(f"Wordlist not found: {self.wordlist_path}")
