@@ -1,7 +1,11 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
+from typing import Optional, Dict, Any
+import math
 from pathlib import Path
 import sys
+import secrets
+
 
 if __name__ == "__main__":
     # Calculate project root from this file's location
@@ -20,10 +24,13 @@ print(f"Can see generation.py? {(Path(__file__).parent / 'generator.py').exists(
 
 from app.modules.passwords.generation import DicewareGenerator, RandomPasswordGenerator
 from app.config import settings
+from app.modules.passwords.validation import PasswordValidator
+from app.modules.passwords.policy import NCSCPolicyChecker
 
 
 router = APIRouter(prefix="/v1/passwords", tags=["Passwords"])
-
+analyser = PasswordValidator()
+policy_validator = NCSCPolicyChecker()
 
 class PassphraseRequest(BaseModel):
     type: str = Field(default="diceware", pattern="^(diceware|random|pin)$")
@@ -87,7 +94,6 @@ async def generate_passphrase(request: PassphraseRequest):
             )
 
         else: # PIN
-            import secrets
             pin = ''.join(secrets.choice("0123456789") for _ in range(request.words))
             return PassphraseResponse(
                 passphrase=pin,
@@ -118,3 +124,56 @@ async def wordlist_info():
         "recommended_minimum" : "6 words (77.5 bits)",
         "paranoid_minimum" : "8 words (103.4 bits)"
     }
+
+class AnalyseRequest(BaseModel):
+    password: str = Field(..., max_length=128)
+    check_breach: bool = True
+    user_context: Optional[Dict] = Field(default=None, description="username, email, etc.")
+
+class AnalyseResponse(BaseModel):
+    score: int
+    score_label: str
+    entropy_bits: float
+    crack_time_display: str
+    crack_time_seconds: float
+    patterns_detected: list[Dict]
+    feedback: dict[str, Any]
+    breach_status: dict[str, Any]
+    policy_validation: dict[str, Any]
+
+@router.post("/analyse", response_model=AnalyseResponse)
+async def analyse_password(request: AnalyseRequest):
+
+    # Password analysis,
+    #
+    # Combines zxcvbn pattern detection, entropy calculation, breach checking and NCSC policy validation
+
+    try:
+        result = await analyser.analyse(
+            password=request.password,
+            user_info=request.user_context,
+            check_breach=request.check_breach
+        )
+
+        return AnalyseResponse(
+            score=result.score,
+            score_label=result.score_label,
+            entropy_bits=result.entropy_bits,
+            crack_time_display=result.crack_time_display,
+            crack_time_seconds=result.crack_time_seconds,
+            patterns_detected=result.patterns,
+            feedback=result.feedback,
+            breach_status=result.breach_status,
+            policy_validation=result.policy_validation
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
+class PolicyCheckRequest(BaseModel):
+    current_policy: str
+    organisation_type: Optional[str] = "general"
+
+
+# Force Pydantic to rebuild models
+AnalyseRequest.model_rebuild()
+AnalyseResponse.model_rebuild()

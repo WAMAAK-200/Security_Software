@@ -7,6 +7,16 @@ from typing import Dict, List, Optional
 from dataclasses import dataclass
 from zxcvbn import zxcvbn
 
+if __name__ == "__main__":
+    # Calculate project root from this file's location
+    current_file = Path(__file__).resolve()
+    project_root = current_file.parent.parent.parent.parent
+    str_root = str(project_root)
+    
+    if str_root not in sys.path:
+        sys.path.insert(0, str_root)
+        print(f"Fixed Python path: added {str_root}")
+
 from app.modules.passwords.breach import BreachChecker
 from app.modules.passwords.policy import NCSCPolicyChecker
 from app.config import settings
@@ -21,10 +31,9 @@ class PasswordAnalysis:
     crack_time_seconds: float
     patterns: List[Dict]
     feedback: Dict
-    is_breached: Optional[bool] = None
-    breach_count: Optional[bool] = None
     policy_validation : Dict
-
+    is_breached: Optional[bool] = None
+    breach_status: Optional[bool] = None
 
 class PasswordValidator:
     # Analyses password strength and validates its secureness using multiple techniques:
@@ -53,7 +62,7 @@ class PasswordValidator:
         entropy = self._calculate_entropy(password)
 
         # Check breach status if requested
-        breach_info = {"is_breached": None, "breach_count": None}
+        breach_info = {"is_breached": None, "breach_status": None}
         if check_breach:
             breach_info = self.breach_checker._check_breach_k_anonymity(password)
         
@@ -70,7 +79,7 @@ class PasswordValidator:
             patterns=self._extract_patterns(z_result),
             feedback=z_result["feedback"],
             is_breached=breach_info["is_breached"],
-            breach_count=breach_info["breach_count"],
+            breach_status=breach_info["breach_status"],
             policy_validation={
                 "valid": policy_result.valid,
                 "ncsc_compliant": policy_result.ncsc_compliant,
