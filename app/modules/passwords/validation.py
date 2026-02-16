@@ -108,8 +108,16 @@ class PasswordValidator:
         if pool_size == 0:
             return 0.0
 
-        # Shannon entropy: L * log2(pool_size)
-        return len(password) * math.log2(pool_size)
+        # Checks that password isn't one of the 100000 most common passwords
+        f = open("100000-most-common-passwords.txt","r")
+        if password not in f:
+            # Shannon entropy: L * log2(pool_size)
+            return len(password) * math.log2(pool_size)
+            f.close()
+        
+        else:
+            return 0
+            f.close()
     
     def _extract_patterns(self, z_result: Dict) -> List[Dict]:
         # Extract and simplify pattern info
