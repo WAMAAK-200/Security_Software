@@ -25,6 +25,8 @@ cpython_debug/
 
 *.pyc
 
+/archive_plannedfeatures/
+
 debug_import.py
 requirements.txt
 =

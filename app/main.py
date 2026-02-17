@@ -18,17 +18,15 @@ if __name__ == "__main__":
 
 from app.modules.passwords.routes import router as passwords_router
 from app.config import settings
-from app.modules.environments.routes import router as environments_router
 
 app = FastAPI(
     title=settings.app_name,
     description="""
     Security Hub API: Multi-purpose Cybersecurity hub which does the following:
-    1. Generate cryptographically secure passwords
-    2. Models vulnerabilities based on overall credential security
-    3. Teaches credential security and basic cybersecurity practices
-    4. Creates environments to model the potential consequences of poor security and how easily it can be exploited
-
+    1. Password Generation
+    2. Password Validation/Analysis (How secure is the password? And is it a good password to use)
+    3. Breach Checking (Has this password been found in a breach?) - This is achieved through HaveIBeenPwned's API to check for breached passwords
+    4. Policy Validation (Does this password appropriately follow the requirements set out by the NCSC?)
     """,
     version="0.1.0",
     docs_url="/docs",
@@ -45,7 +43,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(passwords_router)
-app.include_router(environments_router)
+
 
 @app.get("/health")
 async def health_check():
@@ -54,7 +52,7 @@ async def health_check():
 @app.get("/")
 async def root():
     return {
-        "message": "Security Gymnasium API",
+        "message": "Security Hub API",
         "docs": "/docs",
         "health": "/health"
     }
