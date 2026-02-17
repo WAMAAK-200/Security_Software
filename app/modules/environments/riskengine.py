@@ -85,7 +85,7 @@ class RiskEngine:
         }
 
 
-    def brute_force_rate(
+    def calc_brute_force_risk(
         self,
         password_strength: Dict,
         environment: SecurityEnvironment)->Dict:
@@ -126,12 +126,128 @@ class RiskEngine:
             return {
                 "attack_type" : "online_brute_force",
                 "risk_score" : round(adjusted_risk, 1),
-                "likelihood" : self.__score_to_likelihood(adjusted_risk),
+                "likelihood" : self._score_to_likelihood(adjusted_risk),
                 "impact" : "medium",
                 "factors" : {
                     "estimated_crack_time_days" : round(crack_time_days, 1),
                     "rate_limiting_effectiveness" : rate_limit_effectiveness 
                 }
             }
+    
+    def calc_overall_risk(self, password_strength: Dict, environment: SecurityEnvironment) -> Dict:
+        # aggregate risk across attack vectors
 
+        stuffing = self.calc_credential_stuffing_risk(password_strength,environment)
+        brute = self.calc_brute_force_risk(password_strength,environment)
+
+        # Weighted aggregate
+        aggregate = (stuffing["risk_score"] * 0.7) + (brute["risk_score"] * 0.3)
+
+        # Maturity bonus: generally, mature orgs have better detection & response and therefore are better at reducing risk
+        maturity_bonus = 0
+        if environment.mean_detect_time and environment.mean_detect_time < 24:
+            maturity_bonus -= 10 # Fast detection reduces impact
         
+        final_score = max(0, min(100, aggregate + maturity_bonus))
+
+        return {
+            "overall_risk_score" : round(final_score, 1),
+            "risk_level" : self._score_to_level(final_score),
+            "attack_vectors" : [stuffing, brute],
+            "environment_maturity" : self._assess_maturity(environment),
+            "recommended_priority" : self._prioritise_fixes(final_score, environment)
+        }
+
+        def _score_to_likelihood(self, score: float) -> str:
+            if score >= 70: return "high"
+            elif score >= 40: return "medium"
+            elif score >= 10: return "low"
+            else: return "negligble"
+
+        def _score_to_level(self, score: float) -> str:
+            if score >= 80: return "critical"
+            elif score >= 60: return "high"
+            elif score >= 40: return "medium"
+            elif score >= 20: return "moderate"
+            else: return "low"
+        
+        def _assess_maturity(self, env: SecurityEnvironment) -> Dict:
+            # Assess org's security maturity level - how in depth/developed it is
+            score = 0
+
+            # MFA adoption (0-2 points)
+            if env.mfa_adoption_rate >= 0.9: score += 2
+            elif env.mfa_adoption_rate >= 0.5: score += 1
+
+            # Password policy (0-2 points)
+            if env.password_policy_strength >= 4: score += 2
+            if env.password_policy_strength >= 2 : score += 1
+
+            # Breach checking (0-1 point)
+            if env.breach_checking_enabled: score += 1
+
+            # Detection/response time (0-2 points)
+            if env.mean_detect_time and env.mean_detect_time < 24: score += 1
+            if env.mean_respond_time and env.mean_respond_time < 48: score += 1
+
+            # Map to CMMI levels
+            if score >= 6: level = SecurityMaturityLevel.OPTIMISING
+            elif score >= 5: level = SecurityMaturityLevel.QUANTITATIVE
+            elif score >= 3: level = SecurityMaturityLevel.DEFINED
+            elif score >= 2: level = SecurityMaturityLevel.MANAGED
+            else: level = SecurityMaturityLevel.INITIAL
+
+            return {
+                "current_level" : level.name,
+                "score" : score,
+                "max_score" : 8,
+                "gaps" : self._identity_gaps(env)
+            }
+
+        def _identity_gaps(self, env: SecurityEnvironment) -> List[str]:
+            gaps = []
+
+            if env.mfa_adoption_rate < 0.5:
+                gaps.append(f"Low MFA adoption ({env.mfa_adoption_rate:.0%})")
+            
+            if not env.breach_checking_enabled:
+                gaps.append("No breach checking implemented")
+
+            if env.password_policy_strength < 3:
+                gaps.append("Weak password policy")
+
+            return gaps
+        
+        def _prioritise_fixes(self, risk_score: float, env: SecurityEnvironment) -> List[Dict]:
+            # Generate prioritised improvement roadmap
+            fixes = []
+
+            # Critical MFA: if risk is high and adoption low
+        if risk_score > 60 and env.mfa_adoption_rate < 0.5:
+            fixes.append({
+                "action": "Implement MFA organization-wide",
+                "impact": "Critical",
+                "effort": "Medium",
+                "cost_estimate": "$5-10/user/month",
+                "risk_reduction": 60
+            })
+        
+        # High: Breach checking
+        if not env.breach_checking_enabled:
+            fixes.append({
+                "action": "Deploy breach checking (HaveIBeenPwned API)",
+                "impact": "High",
+                "effort": "Low",
+                "cost_estimate": "Free (API) to $500/month (enterprise)",
+                "risk_reduction": 40
+            })
+        
+        # Medium: Password manager
+        if env.password_manager_adoption < 0.3:
+            fixes.append({
+                "action": "Deploy enterprise password manager",
+                "impact": "High",
+                "effort": "Medium",
+                "cost_estimate": "$3-6/user/month",
+                "risk_reduction": 50
+            })
