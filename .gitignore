@@ -27,3 +27,23 @@ cpython_debug/
 
 debug_import.py
 requirements.txt
+=
+=2.0.0
+.vscode/settings.json
+path/to/venv/lib64
+path/to/venv/pyvenv.cfg
+path/to/venv/bin/activate
+path/to/venv/bin/activate.csh
+path/to/venv/bin/activate.fish
+path/to/venv/bin/Activate.ps1
+path/to/venv/bin/fastapi
+path/to/venv/bin/httpx
+path/to/venv/bin/pip
+path/to/venv/bin/pip3
+path/to/venv/bin/pip3.11
+path/to/venv/bin/python
+path/to/venv/bin/python3
+path/to/venv/bin/python3.11
+path/to/venv/bin/uvicorn
+path/to/venv/bin/wheel
+path/to/venv/bin/zxcvbn

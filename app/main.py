@@ -18,6 +18,7 @@ if __name__ == "__main__":
 
 from app.modules.passwords.routes import router as passwords_router
 from app.config import settings
+from app.modules.environments.routes import router as environments_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -44,6 +45,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(passwords_router)
+app.include_router(environments_router)
 
 @app.get("/health")
 async def health_check():
