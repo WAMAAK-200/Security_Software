@@ -28,7 +28,6 @@ cpython_debug/
 /archive_plannedfeatures/
 
 debug_import.py
-requirements.txt
 =
 =2.0.0
 .vscode/settings.json
