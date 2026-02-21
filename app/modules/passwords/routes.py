@@ -26,8 +26,9 @@ from app.modules.passwords.generation import DicewareGenerator, RandomPasswordGe
 from app.config import settings
 from app.modules.passwords.validation import PasswordValidator
 from app.modules.passwords.policy import NCSCPolicyChecker
-from app.auth import verify_api_key, generate_api_key
+from app.auth import verify_api_key, generate_api_key, revoke_api_key, list_api_keys, get_db
 
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/v1/passwords", tags=["Passwords"])
 analyser = PasswordValidator()
@@ -114,7 +115,8 @@ async def generate_passphrase(request: PassphraseRequest):
         )
 
 @router.post("/admin/keys")
-async def create_key(name: str = "default"):
+async def create_key(name: str = "default", db: Session = Depends(get_db), _: str = Depends(verify_api_key)):
+
     plain_key, key_id = generate_api_key(name)
     return {
         "key" : plain_key,
@@ -122,6 +124,26 @@ async def create_key(name: str = "default"):
         "name" : name,
         "warning" : "NOTE: This key will not be shown again. Store it securely and do not share it anywhere"
     }
+
+@router.get("/admin/keys")
+async def get_keys(
+    db: Session = Depends(get_db),
+    _: str = Depends(verify_api_key)
+):
+    """List all API keys (metadata only, not the keys themselves)."""
+    return list_api_keys(db)
+
+@router.delete("/admin/keys/{key_id}")
+async def delete_key(
+    key_id: str,
+    db: Session = Depends(get_db),
+    _: str = Depends(verify_api_key)
+):
+    """Revoke an API key."""
+    success = revoke_api_key(key_id, db)
+    if success:
+        return {"message": f"Key {key_id} revoked"}
+    raise HTTPException(404, "Key not found")
 
 @router.get("/wordlist/info")
 async def wordlist_info():

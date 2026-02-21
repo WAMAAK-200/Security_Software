@@ -48,3 +48,5 @@ path/to/venv/bin/python3.11
 path/to/venv/bin/uvicorn
 path/to/venv/bin/wheel
 path/to/venv/bin/zxcvbn
+
+*.env
