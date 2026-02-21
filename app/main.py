@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 import sys
 from pathlib import Path
 
@@ -28,7 +28,7 @@ app = FastAPI(
     3. Breach Checking (Has this password been found in a breach?) - This is achieved through HaveIBeenPwned's API to check for breached passwords
     4. Policy Validation (Does this password appropriately follow the requirements set out by the NCSC?)
     """,
-    version="0.1.0",
+    version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc"
 )
@@ -60,7 +60,7 @@ async def root():
 
 @app.get("/favicon.ico")
 async def favicon():
-    return FileResponse("static/favicon.ico")  # Or just 404
+    return Response(content=b"", media_type="image/x-icon")
 
 if __name__ == "__main__":
     import uvicorn

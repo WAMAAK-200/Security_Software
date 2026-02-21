@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Dict, Any
 import math
@@ -26,6 +26,7 @@ from app.modules.passwords.generation import DicewareGenerator, RandomPasswordGe
 from app.config import settings
 from app.modules.passwords.validation import PasswordValidator
 from app.modules.passwords.policy import NCSCPolicyChecker
+from app.auth import verify_api_key, generate_api_key
 
 
 router = APIRouter(prefix="/v1/passwords", tags=["Passwords"])
@@ -111,6 +112,16 @@ async def generate_passphrase(request: PassphraseRequest):
             status_code=500,
             detail="Wordlist not found"
         )
+
+@router.post("/admin/keys")
+async def create_key(name: str = "default"):
+    plain_key, key_id = generate_api_key(name)
+    return {
+        "key" : plain_key,
+        "key_id" : key_id,
+        "name" : name,
+        "warning" : "NOTE: This key will not be shown again. Store it securely and do not share it anywhere"
+    }
 
 @router.get("/wordlist/info")
 async def wordlist_info():
