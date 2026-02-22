@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Dict, Any
 import math
@@ -57,22 +57,45 @@ class PassphraseResponse(BaseModel):
     crack_time_offline_slow: str
     generation_method: str
 
+class AnalyseRequest(BaseModel):
+    password: str = Field(..., max_length=128)
+    check_breach: bool = True
+    user_context: Optional[Dict] = Field(default=None, description="username, email, etc.")
+
+class AnalyseResponse(BaseModel):
+    score: int
+    score_label: str
+    entropy_bits: float
+    crack_time_display: str
+    crack_time_seconds: float
+    patterns_detected: list[Dict]
+    feedback: dict[str, Any]
+    breach_status: dict[str, Any]
+    policy_validation: dict[str, Any]
+
+
+class PolicyCheckRequest(BaseModel):
+    current_policy: str
+    organisation_type: Optional[str] = "general"
+
+# ------------ Protected Endpoints with Rate Limiting --------------
 
 @router.post("/generate", response_model=PassphraseResponse)
-async def generate_passphrase(request: PassphraseRequest):
+@limiter.limit("10/minute")
+async def generate_passphrase(request: Request, body: PassphraseRequest, _ : str = Depends(verify_api_key)):
     # Generate cryptographically secure passphrase
     #
     # Uses EFF Diceware wordlist (7776 lines of word with secrets.SystemRandom
     # for cryptogprahically secure random number generation
 
     try:
-        if request.type == "diceware":
+        if body.type == "diceware":
             generator = DicewareGenerator(settings.diceware_wordlist)
             result = generator.generate(
-                num_words=request.words,
-                separator=request.separator,
-                capitalisation=request.capitalisation,
-                include_number=request.include_number,
+                num_words=body.words,
+                separator=body.separator,
+                capitalisation=body.capitalisation,
+                include_number=body.include_number,
             )
 
             return PassphraseResponse(
@@ -92,7 +115,7 @@ async def generate_passphrase(request: PassphraseRequest):
                 entropy_bits=result["entropy_bits"],
                 crack_time_offline_fast=result["crack_time_offline"],
                 crack_time_offline_slow="N/A",
-                generation_method="secrets.choice"
+                generation_method="secrets.choice (CSPRNG)"
             )
 
         else: # PIN
@@ -100,7 +123,7 @@ async def generate_passphrase(request: PassphraseRequest):
             return PassphraseResponse(
                 passphrase=pin,
                 word_count=1,
-                entropy_bits=3.32 * request.words, # Log2(10) = 3.32
+                entropy_bits=3.32 * body.words, # Log2(10) = 3.32
                 crack_time_offline_fast="Instantly (PINs require rate limiting)",
                 crack_time_offline_slow="Instantly",
                 generation_method="secrets.choice"
@@ -114,6 +137,52 @@ async def generate_passphrase(request: PassphraseRequest):
             detail="Wordlist not found"
         )
 
+
+@router.get("/wordlist/info")
+async def wordlist_info():
+    # Explains wordlist source and entropy.
+    generator = DicewareGenerator(settings.diceware_wordlist)
+    return {
+        "source" : "Electronic Frontier FOundation (EFF)",
+        "word_count" : len(generator.words),
+        "bits_per_word" : round(math.log2(len(generator.words)), 2),
+        "total_combinations_6_words" : len(generator.words) ** 6,
+        "recommended_minimum" : "6 words (77.5 bits)",
+        "paranoid_minimum" : "8 words (103.4 bits)"
+    }
+
+
+
+@router.post("/analyse", response_model=AnalyseResponse)
+@limiter.limit("10/minute")
+async def analyse_password(request: AnalyseRequest):
+
+    # Password analysis,
+    #
+    # Combines zxcvbn pattern detection, entropy calculation, breach checking and NCSC policy validation
+
+    try:
+        result = await analyser.analyse(
+            password=request.password,
+            user_info=request.user_context,
+            check_breach=request.check_breach
+        )
+
+        return AnalyseResponse(
+            score=result.score,
+            score_label=result.score_label,
+            entropy_bits=result.entropy_bits,
+            crack_time_display=result.crack_time_display,
+            crack_time_seconds=result.crack_time_seconds,
+            patterns_detected=result.patterns,
+            feedback=result.feedback,
+            breach_status=result.breach_status,
+            policy_validation=result.policy_validation
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+
+# ------------------ Admin Endpoints (Stricter Rate Limits) -----------------------------
 @router.post("/admin/keys")
 async def create_key(name: str = "default", db: Session = Depends(get_db), _: str = Depends(verify_api_key)):
 
@@ -145,66 +214,6 @@ async def delete_key(
         return {"message": f"Key {key_id} revoked"}
     raise HTTPException(404, "Key not found")
 
-@router.get("/wordlist/info")
-async def wordlist_info():
-    # Explains wordlist source and entropy.
-    generator = DicewareGenerator(settings.diceware_wordlist)
-    return {
-        "source" : "Electronic Frontier FOundation (EFF)",
-        "word_count" : len(generator.words),
-        "bits_per_word" : round(math.log2(len(generator.words)), 2),
-        "total_combinations_6_words" : len(generator.words) ** 6,
-        "recommended_minimum" : "6 words (77.5 bits)",
-        "paranoid_minimum" : "8 words (103.4 bits)"
-    }
-
-class AnalyseRequest(BaseModel):
-    password: str = Field(..., max_length=128)
-    check_breach: bool = True
-    user_context: Optional[Dict] = Field(default=None, description="username, email, etc.")
-
-class AnalyseResponse(BaseModel):
-    score: int
-    score_label: str
-    entropy_bits: float
-    crack_time_display: str
-    crack_time_seconds: float
-    patterns_detected: list[Dict]
-    feedback: dict[str, Any]
-    breach_status: dict[str, Any]
-    policy_validation: dict[str, Any]
-
-@router.post("/analyse", response_model=AnalyseResponse)
-async def analyse_password(request: AnalyseRequest):
-
-    # Password analysis,
-    #
-    # Combines zxcvbn pattern detection, entropy calculation, breach checking and NCSC policy validation
-
-    try:
-        result = await analyser.analyse(
-            password=request.password,
-            user_info=request.user_context,
-            check_breach=request.check_breach
-        )
-
-        return AnalyseResponse(
-            score=result.score,
-            score_label=result.score_label,
-            entropy_bits=result.entropy_bits,
-            crack_time_display=result.crack_time_display,
-            crack_time_seconds=result.crack_time_seconds,
-            patterns_detected=result.patterns,
-            feedback=result.feedback,
-            breach_status=result.breach_status,
-            policy_validation=result.policy_validation
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
-
-class PolicyCheckRequest(BaseModel):
-    current_policy: str
-    organisation_type: Optional[str] = "general"
 
 
 # Force Pydantic to rebuild models
