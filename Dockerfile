@@ -5,6 +5,9 @@ WORKDIR /app
 
 ENV PYTHONPATH=/app
 
+# Update pip
+RUN pip install --upgrade pip
+
 # Install build dependencies
 RUN apt-get update && apt-get install -y \
     gcc \

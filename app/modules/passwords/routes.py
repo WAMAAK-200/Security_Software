@@ -5,6 +5,9 @@ import math
 from pathlib import Path
 import sys
 import secrets
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 
 if __name__ == "__main__":
@@ -33,6 +36,7 @@ from sqlalchemy.orm import Session
 router = APIRouter(prefix="/v1/passwords", tags=["Passwords"])
 analyser = PasswordValidator()
 policy_validator = NCSCPolicyChecker()
+limiter = Limiter(key_func=get_remote_address)
 
 class PassphraseRequest(BaseModel):
     type: str = Field(default="diceware", pattern="^(diceware|random|pin)$")

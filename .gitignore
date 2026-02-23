@@ -50,3 +50,6 @@ path/to/venv/bin/wheel
 path/to/venv/bin/zxcvbn
 
 *.env
+*.env.docker
+*.xml
+*.iml

@@ -1,12 +1,15 @@
 services:
   api:
     build: .
+    depends_on:
+      - db
     dns:
       - 8.8.8.8
       - 1.1.1.1
+    env_file:
+      - .env.docker
     ports:
       - "8000:8000"
-    env_file: .env
     environment:
       - PYTHONPATH=/app
       - HIBP_API_BASE=https://api.pwnedpasswords.com
@@ -16,3 +19,8 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+
+  db:
+    image: postgres:16-alpine
+    env_file:
+      - .env.docker

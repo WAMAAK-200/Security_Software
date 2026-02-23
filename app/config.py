@@ -19,12 +19,13 @@ class Settings(BaseSettings):
     diceware_wordlist: Path = Path("data/wordlists/eff_large.txt")
 
     # Database
-    database_url: str = "sqlite+aiosqlite:///./security_hub.db"
+    database_url: str = "postgresql+psycopg2://localhost/security_hub"  # or read from env
+
+    supabase_url: str = ""
+    supabase_key: str = ""
 
     # Configs the model class in Pydantic V2
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
         case_sensitive=False 
     )
 

@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
@@ -7,6 +7,8 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 import sys
 from pathlib import Path
+
+from starlette.responses import JSONResponse
 
 # Fix Python path when run directly
 if __name__ == "__main__":
@@ -22,6 +24,7 @@ if __name__ == "__main__":
 
 from app.modules.passwords.routes import router as passwords_router
 from app.config import settings
+from app.supabase_routes import router as supabase_router
 
 limiter = Limiter(key_func=get_remote_address)
 
@@ -56,6 +59,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(passwords_router)
+app.include_router(supabase_router)
 
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
